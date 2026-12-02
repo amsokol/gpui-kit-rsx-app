@@ -169,17 +169,70 @@ pub(crate) enum Unapplied {
     Resize(Size<Pixels>),
 }
 
+/// The most a system is taken to add to a window on its own, in either direction. A larger
+/// difference is a size someone chose, by tiling the window for example.
+const MAX_GROWTH: Pixels = px(64.);
+
+/// How much larger than asked a window opened. COSMIC adds the height of its own title bar
+/// (36 px) to a window that draws one itself.
+pub(crate) fn growth(
+    requested: WindowBounds,
+    is_maximized: bool,
+    window_size: Size<Pixels>,
+) -> Size<Pixels> {
+    let extra = |opened: Pixels, asked: Pixels| {
+        let extra = opened - asked;
+        if extra > px(0.) && extra <= MAX_GROWTH {
+            extra
+        } else {
+            px(0.)
+        }
+    };
+    match requested {
+        WindowBounds::Windowed(bounds) if !is_maximized => size(
+            extra(window_size.width, bounds.size.width),
+            extra(window_size.height, bounds.size.height),
+        ),
+        _ => Size::default(),
+    }
+}
+
+/// The bounds to ask for next time, so that the system's `growth` gives these again.
+pub(crate) fn without_growth(bounds: WindowBounds, growth: Size<Pixels>) -> WindowBounds {
+    let shrink = |bounds: Bounds<Pixels>| {
+        Bounds::new(
+            bounds.origin,
+            size(
+                bounds.size.width - growth.width,
+                bounds.size.height - growth.height,
+            ),
+        )
+    };
+    match bounds {
+        WindowBounds::Windowed(bounds) => WindowBounds::Windowed(shrink(bounds)),
+        WindowBounds::Maximized(bounds) => WindowBounds::Maximized(shrink(bounds)),
+        WindowBounds::Fullscreen(bounds) => WindowBounds::Fullscreen(shrink(bounds)),
+    }
+}
+
 /// Compares an opened window with what was asked for. On X11, GPUI asks to maximize before
 /// the window is shown, which window managers ignore, and a window manager may grow the window
 /// by the margin of its shadow, so that it would be larger on every start.
+///
+/// `can_resize` is false on Wayland. There a resize by the app does not reach the compositor's
+/// idea of the size, and the window then jumps while it is dragged (seen on COSMIC);
+/// [`growth`] keeps the size from adding up instead.
 pub(crate) fn unapplied(
     requested: WindowBounds,
     is_maximized: bool,
     window_size: Size<Pixels>,
+    can_resize: bool,
 ) -> Option<Unapplied> {
     match requested {
         WindowBounds::Maximized(_) if !is_maximized => Some(Unapplied::Maximize),
-        WindowBounds::Windowed(bounds) if !is_maximized && bounds.size != window_size => {
+        WindowBounds::Windowed(bounds)
+            if can_resize && !is_maximized && bounds.size != window_size =>
+        {
             Some(Unapplied::Resize(bounds.size))
         }
         _ => None,
@@ -255,8 +308,8 @@ mod tests {
     use gpui::{Bounds, TestAppContext, WindowBounds, point, px, size};
 
     use super::{
-        FILE_NAME, Screen, Unapplied, WindowState, WindowStateFile, display_key, fit, pick_screen,
-        remember, unapplied,
+        FILE_NAME, Screen, Unapplied, WindowState, WindowStateFile, display_key, fit, growth,
+        pick_screen, remember, unapplied, without_growth,
     };
 
     fn state() -> WindowState {
@@ -413,18 +466,43 @@ mod tests {
         let asked = size(px(700.), px(460.));
         let grown = size(px(740.), px(500.));
 
-        assert_eq!(unapplied(windowed, false, asked), None);
+        assert_eq!(unapplied(windowed, false, asked, true), None);
         assert_eq!(
-            unapplied(windowed, false, grown),
+            unapplied(windowed, false, grown, true),
             Some(Unapplied::Resize(asked))
         );
         // Maximized by the user in the meantime: leave it alone.
-        assert_eq!(unapplied(windowed, true, grown), None);
+        assert_eq!(unapplied(windowed, true, grown, true), None);
         assert_eq!(
-            unapplied(maximized, false, asked),
+            unapplied(maximized, false, asked, true),
             Some(Unapplied::Maximize)
         );
-        assert_eq!(unapplied(maximized, true, grown), None);
+        assert_eq!(unapplied(maximized, true, grown, true), None);
+        // Wayland: no resize, but maximizing still works.
+        assert_eq!(unapplied(windowed, false, grown, false), None);
+        assert_eq!(
+            unapplied(maximized, false, asked, false),
+            Some(Unapplied::Maximize)
+        );
+    }
+
+    #[test]
+    fn the_systems_growth_does_not_add_up() {
+        let windowed = WindowBounds::Windowed(bounds(700., 460.));
+        let grown = size(px(700.), px(496.));
+        let extra = growth(windowed, false, grown);
+        assert_eq!(extra, size(px(0.), px(36.)));
+        assert_eq!(
+            without_growth(WindowBounds::Windowed(bounds(700., 496.)), extra),
+            windowed
+        );
+
+        let none = size(px(0.), px(0.));
+        assert_eq!(growth(windowed, true, grown), none);
+        assert_eq!(growth(windowed, false, size(px(960.), px(1160.))), none);
+        assert_eq!(growth(windowed, false, size(px(600.), px(400.))), none);
+        let maximized = WindowBounds::Maximized(bounds(700., 460.));
+        assert_eq!(growth(maximized, false, grown), none);
     }
 
     #[test]

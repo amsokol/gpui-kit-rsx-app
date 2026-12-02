@@ -15,7 +15,8 @@ use gpui_rsx::{rsx, rsx_listener};
 use crate::platform::{self, Os, TitleAlignment};
 use crate::theme;
 use crate::window_state::{
-    MIN_SIZE, Placement, Unapplied, WindowState, WindowStateFile, display_key, remember, unapplied,
+    MIN_SIZE, Placement, Unapplied, WindowState, WindowStateFile, display_key, growth, remember,
+    unapplied, without_growth,
 };
 
 const TITLE: &str = "GPUI Kit RSX App";
@@ -59,6 +60,8 @@ pub(crate) struct AppWindow {
     display: Option<String>,
     /// While the window is being restored, what it reports is not what the user chose.
     restoring: bool,
+    /// What the system added to the requested size, left out of the saved one.
+    growth: Size<Pixels>,
     appearance_event: u64,
     state_file: Option<WindowStateFile>,
     _subscriptions: Vec<Subscription>,
@@ -105,17 +108,20 @@ impl AppWindow {
             async {}
         });
 
+        // Without a saved state, what GPUI opens by default is what was asked for.
+        let requested = requested.unwrap_or_else(|| window.window_bounds());
         // Only Linux needs this: elsewhere the window opens as asked.
-        let restore = requested.filter(|_| Os::current() == Os::Linux);
-        if let Some(requested) = restore {
+        let restoring = Os::current() == Os::Linux;
+        if restoring {
             Self::finish_restore(requested, window, cx);
         }
 
         Self {
             clicks: 0,
-            window_bounds: requested.unwrap_or_else(|| window.window_bounds()),
+            window_bounds: requested,
             display: current_display(window, cx),
-            restoring: restore.is_some(),
+            restoring,
+            growth: Size::default(),
             appearance_event: 0,
             state_file,
             _subscriptions: vec![appearance, bounds, release, quit],
@@ -128,8 +134,14 @@ impl AppWindow {
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(RESTORE_SETTLE).await;
             // Both updates fail only when the window has closed already.
-            cx.update(|window, _| {
-                match unapplied(requested, window.is_maximized(), window.bounds().size) {
+            this.update_in(cx, |this, window, cx| {
+                let is_maximized = window.is_maximized();
+                let size = window.bounds().size;
+                let can_resize = cx.compositor_name() != "Wayland";
+                if !can_resize {
+                    this.growth = growth(requested, is_maximized, size);
+                }
+                match unapplied(requested, is_maximized, size, can_resize) {
                     Some(Unapplied::Maximize) => window.zoom_window(),
                     Some(Unapplied::Resize(size)) => window.resize(size),
                     None => {}
@@ -156,7 +168,7 @@ impl AppWindow {
     fn save_window_state(&self) {
         if let Some(file) = &self.state_file {
             file.save(&WindowState::from_window_bounds(
-                self.window_bounds,
+                without_growth(self.window_bounds, self.growth),
                 self.display.clone(),
             ));
         }

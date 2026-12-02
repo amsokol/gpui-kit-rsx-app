@@ -34,7 +34,9 @@ on Windows opens without a console, so its error messages are not shown.
   when the window closes or the app quits; a killed process (`Ctrl+C` in the
   terminal) saves nothing. The window returns to its display, no larger than it. If
   that display is gone, the window opens in the center of the primary one. A Wayland
-  compositor chooses the position itself, and an X11 window manager may too.
+  compositor chooses the position itself, and an X11 window manager may too. A
+  compositor may also open the window a little larger than asked (COSMIC does); the
+  app leaves that out of the saved size, so that it doesn't add up.
 
 The saved window is in `window.json`:
 
