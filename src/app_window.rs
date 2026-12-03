@@ -6,7 +6,6 @@ use gpui::component::{
     ActiveTheme as _, Icon, IconName, Sizable as _, TITLE_BAR_HEIGHT, TitleBar,
     button::{Button, ButtonVariants as _},
     label::Label,
-    window_corner_radii,
 };
 use gpui::prelude::*;
 use gpui::*;
@@ -213,24 +212,9 @@ fn title_icon(cx: &App) -> Div {
 const TITLE_SELECTOR: &str = "window-title";
 const ICON_SELECTOR: &str = "window-title-icon";
 
-/// How far the window buttons keep from the right edge below a top corner of `radius`, in a
-/// window with a border of 1 px.
-///
-/// GPUI Kit's buttons are squares as high as the title bar, and GPUI clips only to rectangles,
-/// so at the edge their hover color would stick out past the rounded corner. This is the
-/// least distance, in whole pixels, that keeps the square's corner inside the window's:
-/// `r − 1 − √(2r − 1)`. On the left, [`TITLE_BAR_PADDING`] is already more.
-fn window_buttons_inset(radius: Pixels) -> Pixels {
-    let radius = f32::from(radius);
-    let inset = radius - 1. - (2. * radius - 1.).max(0.).sqrt();
-    px(inset.ceil().max(0.))
-}
-
 /// GPUI Kit's title bar with the title as the system shows it.
-fn title_bar(os: Os, window: &Window, cx: &App) -> AnyElement {
-    // The radius is 0 when the corner is square, as in a maximized window.
-    let inset = window_buttons_inset(window_corner_radii(window, cx).top_right);
-    let bar = TitleBar::new().pr(inset);
+fn title_bar(os: Os, cx: &App) -> AnyElement {
+    let bar = TitleBar::new();
     match platform::title_alignment(os) {
         TitleAlignment::Start => bar
             .child(
@@ -261,7 +245,7 @@ impl Render for AppWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let os = Os::current();
         let title_bar = platform::draws_own_title_bar(os, window.window_decorations())
-            .then(|| title_bar(os, window, cx));
+            .then(|| title_bar(os, cx));
         // No background here: it would be a rectangle over the window's rounded corners.
         // `Root` paints the theme's background and sets the text color.
         rsx! {
@@ -288,28 +272,14 @@ mod tests {
         WindowOptions, div, point, px, size,
     };
 
-    use super::{ICON_SELECTOR, TITLE_SELECTOR, title_bar, window_buttons_inset};
+    use super::{ICON_SELECTOR, TITLE_SELECTOR, title_bar};
     use crate::platform::Os;
 
     struct Bar(Os);
 
     impl Render for Bar {
-        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            div().size_full().child(title_bar(self.0, window, cx))
-        }
-    }
-
-    #[test]
-    fn the_buttons_keep_inside_a_rounded_corner() {
-        assert_eq!(window_buttons_inset(px(15.)), px(9.));
-        assert_eq!(window_buttons_inset(px(0.)), px(0.));
-        // The square's corner, behind the 1 px border, is inside the window's arc.
-        for radius in 1..=32_u8 {
-            let radius = f32::from(radius);
-            let inset = f32::from(window_buttons_inset(px(radius)));
-            let right_of_center = (radius - 1. - inset).max(0.);
-            let distance = right_of_center.hypot(radius - 1.);
-            assert!(distance <= radius, "radius {radius}: inset {inset}");
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().child(title_bar(self.0, cx))
         }
     }
 

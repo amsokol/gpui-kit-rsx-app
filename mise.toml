@@ -5,7 +5,7 @@
 #
 # `mise run gate` is the check before a commit; `mise run format` formats in place.
 
-min_version = "2026.11.14"
+min_version = "2026.12.0"
 
 [settings]
 lockfile = true
@@ -17,11 +17,11 @@ minimum_release_age = "2d"
 [tools]
 # Rust: the checks of the dependency graph (deny.toml), and of dependencies the
 # manifest names but the code never uses.
-cargo-deny = "0.22.1"
+cargo-deny = "0.22.2"
 "github:Boshen/cargo-shear" = "1.14.1"
 
 # Markdown (.markdownlint-cli2.yaml).
-node = "26.13.1"
+node = "26.14.0"
 "npm:markdownlint-cli2" = "0.24.2"
 
 [tasks."fmt:rust"]

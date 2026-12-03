@@ -1,7 +1,7 @@
 --- a/src/cosmic_text_system.rs
 +++ b/src/cosmic_text_system.rs
 @@ -1,3 +1,6 @@
-+// Modified from gpui-pre-wgpu 0.3.14: a variable font is loaded, shaped, measured and drawn
++// Modified from gpui-pre-wgpu 0.3.15: a variable font is loaded, shaped, measured and drawn
 +// at the requested weight. The change is in vendor/gpui-pre-wgpu.patch.
 +
  use anyhow::{Context as _, Ok, Result};

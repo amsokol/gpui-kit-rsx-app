@@ -8,14 +8,14 @@ publish = false
 [dependencies]
 # The `gpui` alias is required: `rsx!` expansions and GPUI derives emit `gpui::` paths.
 # Pinned exactly because GPUI Kit pins its own GPUI snapshot.
-gpui = { package = "gpui-kit", version = "=0.11.0" }
+gpui = { package = "gpui-kit", version = "=0.12.0" }
 gpui-rsx = "0.13.0"
 # The per-user config directory, where the window state is kept.
 dirs = "7.0.0"
 futures-lite = "2.6.1"
 # The global allocator: Microsoft's own bindings (contrib/rust), taken from git. The crate
 # of this name on crates.io is another project. `no_thp` saves memory on Linux (CLAUDE.md).
-mimalloc = { git = "https://github.com/microsoft/mimalloc", tag = "v3.7.1", features = [
+mimalloc = { git = "https://github.com/microsoft/mimalloc", tag = "v3.7.2", features = [
     "no_thp",
 ] }
 # The system accent color: XDG portal on Linux, UISettings on Windows, NSColor on macOS.
@@ -28,7 +28,7 @@ serde_json = "1.0.154"
 
 [dev-dependencies]
 # The test platform behind `#[gpui::test]`.
-gpui = { package = "gpui-kit", version = "=0.11.0", features = ["test-support"] }
+gpui = { package = "gpui-kit", version = "=0.12.0", features = ["test-support"] }
 
 # The desktop's UI font, read through the XDG settings portal. GPUI already depends on
 # `ashpd` with these features, and picks the system font itself on macOS and Windows.
@@ -42,7 +42,7 @@ ashpd = { version = "0.13.13", default-features = false, features = [
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 # GPUI's text system on Linux, for tests/font_weights.rs of the patch below.
-gpui-pre-wgpu = "=0.3.14"
+gpui-pre-wgpu = "=0.3.15"
 
 # `vendor/` holds a patched copy of a dependency: not a member, so our checks leave it be.
 [workspace]

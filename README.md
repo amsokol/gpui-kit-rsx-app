@@ -2,9 +2,9 @@
 
 A minimal desktop app for Linux, macOS and Windows: a label and a button that counts
 clicks, in a window that follows the system's look. It uses
-[GPUI Kit](https://gpui-kit.com) 0.11.0 and
+[GPUI Kit](https://gpui-kit.com) 0.12.0 and
 [gpui-rsx](https://github.com/wsafight/gpui-rsx) 0.13.0. Memory comes from
-[mimalloc](https://github.com/microsoft/mimalloc) 3.7.1 through Microsoft's own Rust
+[mimalloc](https://github.com/microsoft/mimalloc) 3.7.2 through Microsoft's own Rust
 crate, built from the C sources, so the build needs a C compiler.
 
 Only Linux x86_64 (GNOME on Wayland) has been tried by hand. CI is set up to compile and
@@ -20,9 +20,7 @@ on Windows opens without a console, so its error messages are not shown.
   follows the desktop's button layout. Where the window manager draws a title bar
   itself, the app draws none.
 - **Rounded corners.** Where the app decorates its own window on Linux, the corners
-  have libadwaita's radius, and those at a maximized or tiled edge are square. While
-  the top right corner is rounded, the window buttons keep a little away from the
-  right edge. On macOS and Windows the app leaves the corners to the system.
+  have libadwaita's radius, and those at a maximized or tiled edge are square. On macOS and Windows the app leaves the corners to the system.
 - **Light and dark.** The system's mode at startup, and each change after it.
 - **Accent color.** The system's accent color tints the controls, and follows changes.
 - **Font.** The system's UI font. On Linux it is read from GNOME's or KDE's setting
@@ -71,7 +69,7 @@ sudo apt-get install -y libfontconfig1-dev libwayland-dev libx11-dev libxcb1-dev
 
 ## Check
 
-The checks run through [mise](https://mise.jdx.dev) 2026.11.14 or newer. Rust 1.100
+The checks run through [mise](https://mise.jdx.dev) 2026.12.0 or newer. Rust 1.100
 comes from `rust-toolchain.toml` through rustup.
 
 ```bash

@@ -1,6 +1,6 @@
 # gpui-kit-rsx-app
 
-Desktop app built on GPUI Kit 0.11.0, with views written in `rsx!` from gpui-rsx 0.13.0.
+Desktop app built on GPUI Kit 0.12.0, with views written in `rsx!` from gpui-rsx 0.13.0.
 
 ## Commands
 
@@ -19,7 +19,7 @@ mise run format   # format the Rust in place
 
 ## Patched dependency
 
-`vendor/gpui-pre-wgpu/` is `gpui-pre-wgpu` 0.3.14, GPUI's text system and renderer on
+`vendor/gpui-pre-wgpu/` is `gpui-pre-wgpu` 0.3.15, GPUI's text system and renderer on
 Linux, with one fix, and `[patch.crates-io]` in `Cargo.toml` builds it. Unpatched, it
 uses every variable font at its default weight, so the UI font of GNOME and Ubuntu has
 no bold. `tests/font_weights.rs` fails without the fix.
@@ -50,8 +50,7 @@ x86_64 can be run here.
   `platform::draws_own_title_bar`.
 - GPUI clips only to rectangles, so each element with a background that touches a
   window corner, such as a future bottom bar, must round it by `window_corner_radii`.
-  `Root` and `TitleBar` do; the window buttons don't, hence `window_buttons_inset`.
-  Don't paint a background over the whole window: `Root` paints it already.
+  `Root` and `TitleBar`, its window buttons included, do. Don't paint a background over the whole window: `Root` paints it already.
 - `GPUI_KIT_RSX_APP_THEME`, `_ACCENT` and `_FONT` force a look (`README.md`).
 - `.github/workflows/ci.yml` is the only check of the five other platforms. Don't claim
   that something works there beyond what it ran. Pin each action to the commit of a
@@ -115,7 +114,7 @@ Clippy denies panicking macros and calls (`[lints.clippy]` in `Cargo.toml`, sett
 
 For any GPUI work, use the skills in `.claude/skills/`: `gpui-kit` (setup, components,
 GPUI mechanics, Coding Guides) and `gpui-kit-design-guides` (read before changing UI).
-They are unmodified copies from the `v0.11.0` tag of
+They are unmodified copies from the `v0.12.0` tag of
 <https://github.com/longbridge/gpui-kit> (Apache-2.0). Don't edit them by hand.
 
 How they apply here:
@@ -182,5 +181,5 @@ skills. The skills must always come from the tag that matches the version in
 6. In the report, name the old and new versions and say that the skills were updated.
 
 gpui-rsx 0.13.0 lists only GPUI Kit 0.10.0 as verified. This project builds against
-0.11.0, but only the syntax used in `src/` has been exercised, so rebuild and run the
+0.12.0, but only the syntax used in `src/` has been exercised, so rebuild and run the
 app after any version change or new `rsx!` construct.
