@@ -66,5 +66,9 @@ allow-wildcard-paths = true
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# Microsoft's Rust bindings of the global allocator, which are not on crates.io.
-allow-git = ["https://github.com/microsoft/mimalloc"]
+allow-git = [
+  # The project owner's controls drawn in the system's look, not published yet.
+  "https://github.com/amsokol/gpui-kit-native-skin",
+  # Microsoft's Rust bindings of the global allocator, which are not on crates.io.
+  "https://github.com/microsoft/mimalloc",
+]

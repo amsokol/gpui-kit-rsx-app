@@ -3,12 +3,11 @@
 use std::time::Duration;
 
 use gpui::component::{
-    ActiveTheme as _, Icon, IconName, Sizable as _, TITLE_BAR_HEIGHT, TitleBar,
-    button::{Button, ButtonVariants as _},
-    label::Label,
+    ActiveTheme as _, Icon, IconName, Sizable as _, TITLE_BAR_HEIGHT, TitleBar, label::Label,
 };
 use gpui::prelude::*;
 use gpui::*;
+use gpui_kit_native_skin::Button;
 use gpui_rsx::{rsx, rsx_listener};
 
 use crate::platform::{self, Os, TitleAlignment};
@@ -267,12 +266,12 @@ impl Render for AppWindow {
 mod tests {
     use gpui::component::Root;
     use gpui::{
-        AppContext as _, Context, IntoElement, Modifiers, MouseButton, ParentElement as _, Pixels,
-        Render, Styled as _, TestAppContext, VisualTestContext, Window, WindowBounds,
-        WindowOptions, div, point, px, size,
+        AppContext as _, Context, IntoElement, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers,
+        MouseButton, ParentElement as _, Pixels, Render, Styled as _, TestAppContext,
+        VisualTestContext, Window, WindowBounds, WindowOptions, div, point, px, size,
     };
 
-    use super::{ICON_SELECTOR, TITLE_SELECTOR, title_bar};
+    use super::{AppWindow, ICON_SELECTOR, TITLE_SELECTOR, title_bar};
     use crate::platform::Os;
 
     struct Bar(Os);
@@ -301,6 +300,24 @@ mod tests {
         let mut cx = VisualTestContext::from_window(window.into(), cx);
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx
+    }
+
+    #[gpui::test]
+    fn the_button_counts_clicks(cx: &mut TestAppContext) {
+        cx.update(gpui::init);
+        let (view, cx) = cx.add_window_view(|window, cx| AppWindow::new(None, None, window, cx));
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        // The button is the first thing the keyboard reaches.
+        cx.update(Window::focus_next);
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        let keystroke = Keystroke::parse("enter").unwrap();
+        cx.simulate_event(KeyDownEvent {
+            keystroke: keystroke.clone(),
+            is_held: false,
+            prefer_character_input: false,
+        });
+        cx.simulate_event(KeyUpEvent { keystroke });
+        assert_eq!(cx.read(|cx| view.read(cx).clicks), 1);
     }
 
     #[gpui::test]

@@ -3,7 +3,9 @@
 A minimal desktop app for Linux, macOS and Windows: a label and a button that counts
 clicks, in a window that follows the system's look. It uses
 [GPUI Kit](https://gpui-kit.com) 0.12.0 and
-[gpui-rsx](https://github.com/wsafight/gpui-rsx) 0.13.0. Memory comes from
+[gpui-rsx](https://github.com/wsafight/gpui-rsx) 0.13.0. The button is drawn in the
+system's look by
+[gpui-kit-native-skin](https://github.com/amsokol/gpui-kit-native-skin). Memory comes from
 [mimalloc](https://github.com/microsoft/mimalloc) 3.7.2 through Microsoft's own Rust
 crate, built from the C sources, so the build needs a C compiler.
 
@@ -22,10 +24,13 @@ on Windows opens without a console, so its error messages are not shown.
 - **Rounded corners.** Where the app decorates its own window on Linux, the corners
   have libadwaita's radius, and those at a maximized or tiled edge are square. On macOS and Windows the app leaves the corners to the system.
 - **Light and dark.** The system's mode at startup, and each change after it.
+- **Controls.** The button looks like the system's: libadwaita's on Linux, Windows 11's
+  on Windows, a push button on macOS. Only the Linux look has been seen here.
 - **Accent color.** The system's accent color tints the controls, and follows changes.
 - **Font.** The system's UI font. On Linux it is read from GNOME's or KDE's setting
   through the XDG settings portal; macOS and Windows get it from GPUI. The size is
-  GPUI Kit's, not the system's. For bold text in variable fonts on Linux, Ubuntu's
+  GPUI Kit's, not the system's, except on the controls on Linux, which take the
+  system's, as GNOME's do. For bold text in variable fonts on Linux, Ubuntu's
   and GNOME's among them, the app builds a patched copy of GPUI's text system
   (`vendor/gpui-pre-wgpu.patch`).
 - **Size and position.** Size, position, display and the maximized state are saved

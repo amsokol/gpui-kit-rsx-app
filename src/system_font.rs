@@ -4,12 +4,13 @@
 //! (San Francisco) and on Windows (the message font, Segoe UI). On Linux GPUI maps it to a fixed
 //! family instead, so the desktop's own setting is read here, through the XDG settings portal.
 //!
-//! Only the family follows the system. The size stays GPUI Kit's, which its spacing is made for.
+//! The family goes into the theme. The theme's size stays GPUI Kit's, which its spacing is made
+//! for; the system's size goes to the controls of the GNOME skin alone.
 
 use std::{env, time::Duration};
 
 use futures_lite::{FutureExt as _, StreamExt as _, stream};
-use gpui::{App, AsyncApp, Global, SharedString};
+use gpui::{App, AsyncApp, Global, Pixels, SharedString, px};
 
 /// Forces a font family, e.g. `Noto Sans`, to try another font without changing the system.
 const OVERRIDE_ENV: &str = "GPUI_KIT_RSX_APP_FONT";
@@ -19,6 +20,9 @@ const DEFAULT_FAMILY: &str = ".SystemUIFont";
 
 /// How long to wait for the system at startup. The window opens afterwards, so keep it short.
 const READ_TIMEOUT: Duration = Duration::from_millis(200);
+
+/// A desktop gives sizes in points, of which 72 make an inch of 96 pixels.
+const PIXELS_PER_POINT: f32 = 96. / 72.;
 
 /// The words that may follow the family in a GNOME (Pango) font description, in lower case.
 const STYLE_WORDS: &[&str] = &[
@@ -55,6 +59,14 @@ const STYLE_WORDS: &[&str] = &[
     "ultra-expanded",
 ];
 
+/// What a desktop's font setting says.
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct Description {
+    /// The families the value may stand for, the most likely first.
+    families: Vec<String>,
+    size: Option<Pixels>,
+}
+
 /// Where a desktop keeps its UI font, and how it writes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Source {
@@ -83,31 +95,34 @@ impl Source {
         }
     }
 
-    /// The family names the value may stand for, the most likely first.
-    fn families(self, value: &str) -> Vec<String> {
+    fn describe(self, value: &str) -> Description {
         match self {
-            Self::Gnome => gnome_families(value),
-            Self::Kde => kde_families(value),
+            Self::Gnome => gnome(value),
+            Self::Kde => kde(value),
         }
     }
 }
 
-/// A Pango description is `family [style words] [size]`, and a family may itself end in a style
-/// word ("Arial Black"). So every reading is returned, the longest family first, for the caller
-/// to take the first one that is installed.
-fn gnome_families(value: &str) -> Vec<String> {
+/// A size in points as pixels, if it is a size at all.
+fn points(text: &str) -> Option<Pixels> {
+    let value = text.parse::<f32>().ok().filter(|value| *value > 0.)?;
+    Some(px(value * PIXELS_PER_POINT))
+}
+
+/// A Pango description is `family [style words] [size]`, the size in points or, with `px`, in
+/// pixels. A family may itself end in a style word ("Arial Black"), so every reading is
+/// returned, the longest family first, for the caller to take the first one that is installed.
+fn gnome(value: &str) -> Description {
     // Variations such as `@wght=500` follow the size.
     let mut words: Vec<&str> = value
         .split_whitespace()
         .filter(|word| !word.starts_with('@'))
         .collect();
-    let is_size = |word: &&str| {
-        word.strip_suffix("px")
-            .unwrap_or(word)
-            .parse::<f32>()
-            .is_ok()
-    };
-    if words.last().is_some_and(is_size) {
+    let size = words.last().and_then(|word| match word.strip_suffix("px") {
+        Some(pixels) => pixels.parse::<f32>().ok().map(px),
+        None => points(word),
+    });
+    if size.is_some() {
         words.pop();
     }
 
@@ -122,19 +137,29 @@ fn gnome_families(value: &str) -> Vec<String> {
         }
         words.pop();
     }
-    families
+    Description { families, size }
 }
 
-/// KDE writes the family first, then the size and the style as numbers.
-fn kde_families(value: &str) -> Vec<String> {
-    value
-        .split(',')
-        .map(str::trim)
+/// KDE writes the family first, then the size in points (-1 when it is set in pixels, which
+/// come next).
+fn kde(value: &str) -> Description {
+    let mut fields = value.split(',').map(str::trim);
+    let families = fields
         .next()
         .filter(|family| !family.is_empty())
         .map(str::to_owned)
         .into_iter()
-        .collect()
+        .collect();
+    let in_points = fields.next().and_then(points);
+    let in_pixels = fields
+        .next()
+        .and_then(|text| text.parse::<f32>().ok())
+        .filter(|value| *value > 0.)
+        .map(px);
+    Description {
+        families,
+        size: in_points.or(in_pixels),
+    }
 }
 
 /// The first candidate that is installed.
@@ -157,8 +182,11 @@ pub(crate) fn family(cx: &App) -> SharedString {
         .unwrap_or_else(|| DEFAULT_FAMILY.into())
 }
 
-/// Stores the first installed family among `candidates`. Returns whether [`family`] changed.
-pub(crate) fn set(cx: &mut App, candidates: &[String]) -> bool {
+/// Stores the first installed family of `font` and gives the controls its size. Returns
+/// whether [`family`] changed.
+pub(crate) fn set(cx: &mut App, font: &Description) -> bool {
+    gpui_kit_native_skin::set_adwaita_text_size(cx, font.size);
+    let candidates = &font.families;
     let installed = if candidates.is_empty() {
         Vec::new()
     } else {
@@ -201,11 +229,14 @@ async fn first_setting() -> Option<(Source, String)> {
     None
 }
 
-/// Reads the families the system asks for, to pass to [`set`]. Empty when GPUI's own choice is
+/// Reads the font the system asks for, to pass to [`set`]. Empty when GPUI's own choice is
 /// right (macOS, Windows) or the system does not answer in time.
-pub(crate) async fn read(cx: &mut AsyncApp) -> Vec<String> {
+pub(crate) async fn read(cx: &mut AsyncApp) -> Description {
     if let Some(family) = forced() {
-        return vec![family];
+        return Description {
+            families: vec![family],
+            size: None,
+        };
     }
     let timer = cx.background_executor().timer(READ_TIMEOUT);
     let timeout = async {
@@ -215,7 +246,7 @@ pub(crate) async fn read(cx: &mut AsyncApp) -> Vec<String> {
     first_setting()
         .or(timeout)
         .await
-        .map_or_default(|(source, value)| source.families(&value))
+        .map_or_default(|(source, value)| source.describe(&value))
 }
 
 /// A setting's value now, if it has one, followed by the values it takes later.
@@ -223,8 +254,8 @@ fn current_then(current: Option<String>, changes: stream::Boxed<String>) -> stre
     stream::iter(current).chain(changes).boxed()
 }
 
-/// Follows the font in the system settings and calls `on_change` whenever the family to use
-/// changes. That includes the first value: [`read`] may have given up before it arrived.
+/// Follows the font in the system settings, passes its size to the controls, and calls
+/// `on_change` whenever the family to use changes. That includes the first value: [`read`] may have given up before it arrived.
 pub(crate) fn watch(cx: &mut App, on_change: impl Fn(&mut App) + 'static) {
     if forced().is_some() {
         return;
@@ -240,9 +271,9 @@ pub(crate) fn watch(cx: &mut App, on_change: impl Fn(&mut App) + 'static) {
         };
         let mut values = current_then(portal::read(namespace, key).await, changes);
         while let Some(value) = values.next().await {
-            let candidates = source.families(&value);
+            let font = source.describe(&value);
             cx.update(|cx| {
-                if set(cx, &candidates) {
+                if set(cx, &font) {
                     on_change(cx);
                 }
             });
@@ -293,29 +324,39 @@ mod portal {
 mod tests {
     use futures_lite::{StreamExt as _, future, stream};
 
-    use super::{Source, current_then, first_installed, gnome_families, kde_families};
+    use gpui::px;
+
+    use super::{Description, Source, current_then, first_installed, gnome, kde};
 
     fn names(names: &[&str]) -> Vec<String> {
         names.iter().map(|&name| name.to_owned()).collect()
     }
 
+    fn font(families: &[&str], size: Option<f32>) -> Description {
+        Description {
+            families: names(families),
+            size: size.map(px),
+        }
+    }
+
     #[test]
     fn reads_a_gnome_font() {
-        assert_eq!(gnome_families("Ubuntu Sans 10"), names(&["Ubuntu Sans"]));
-        assert_eq!(gnome_families("Cantarell, 11"), names(&["Cantarell"]));
-        assert_eq!(gnome_families("Inter 10.5"), names(&["Inter"]));
-        assert_eq!(gnome_families("Inter 14px @wght=500"), names(&["Inter"]));
-        assert_eq!(gnome_families(""), names(&[]));
+        assert_eq!(gnome("Ubuntu Sans 12"), font(&["Ubuntu Sans"], Some(16.)));
+        assert_eq!(gnome("Cantarell, 12"), font(&["Cantarell"], Some(16.)));
+        assert_eq!(gnome("Open Sans 10.5"), font(&["Open Sans"], Some(14.)));
+        assert_eq!(gnome("Inter 14px @wght=500"), font(&["Inter"], Some(14.)));
+        assert_eq!(gnome("Cantarell"), font(&["Cantarell"], None));
+        assert_eq!(gnome(""), font(&[], None));
     }
 
     #[test]
     fn offers_every_reading_of_trailing_style_words() {
         assert_eq!(
-            gnome_families("Noto Sans Bold Italic 11"),
+            gnome("Noto Sans Bold Italic 12").families,
             names(&["Noto Sans Bold Italic", "Noto Sans Bold", "Noto Sans"])
         );
         assert_eq!(
-            gnome_families("Arial Black 10"),
+            gnome("Arial Black 12").families,
             names(&["Arial Black", "Arial"])
         );
     }
@@ -323,10 +364,14 @@ mod tests {
     #[test]
     fn reads_a_kde_font() {
         assert_eq!(
-            kde_families("Noto Sans,10,-1,5,50,0,0,0,0,0"),
-            names(&["Noto Sans"])
+            kde("Noto Sans,12,-1,5,50,0,0,0,0,0"),
+            font(&["Noto Sans"], Some(16.))
         );
-        assert_eq!(kde_families(""), names(&[]));
+        assert_eq!(
+            kde("Noto Sans,-1,15,5,50,0,0,0,0,0"),
+            font(&["Noto Sans"], Some(15.))
+        );
+        assert_eq!(kde(""), font(&[], None));
     }
 
     #[test]

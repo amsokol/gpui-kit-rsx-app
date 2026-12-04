@@ -10,6 +10,8 @@ publish = false
 # Pinned exactly because GPUI Kit pins its own GPUI snapshot.
 gpui = { package = "gpui-kit", version = "=0.12.0" }
 gpui-rsx = "0.13.0"
+# The controls drawn in the system's look (CLAUDE.md, "Controls").
+gpui-kit-native-skin = { git = "https://github.com/amsokol/gpui-kit-native-skin", rev = "7c6f8d136430c861ef6fac9a16a6f3eacf182032" }
 # The per-user config directory, where the window state is kept.
 dirs = "7.0.0"
 futures-lite = "2.6.1"

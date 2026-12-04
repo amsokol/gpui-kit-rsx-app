@@ -17,6 +17,19 @@ mise run format   # format the Rust in place
   with the reason; ask the owner before adding one.
 - markdownlint skips `.claude/skills/`, which holds unmodified copies, and `vendor/`.
 
+## Controls
+
+Buttons, and every control it has, come from `gpui-kit-native-skin`
+(<https://github.com/amsokol/gpui-kit-native-skin>, the owner's), not from
+`gpui::component`. For a control it lacks, say so and ask: add it to the library, or
+use GPUI Kit's for now.
+
+- The library holds controls only and reads nothing from the system. This app gives
+  them the theme, the font and, with `set_adwaita_text_size`, GNOME's text size.
+- It is a git dependency pinned by `rev`. To update, change `rev` and check the
+  `Cargo.lock` diff. Its `gpui-kit` version must be this app's.
+- The patched dependency below is also copied in the library's gallery: change both.
+
 ## Patched dependency
 
 `vendor/gpui-pre-wgpu/` is `gpui-pre-wgpu` 0.3.15, GPUI's text system and renderer on
@@ -75,8 +88,8 @@ the same repository.
 - The feature `no_thp` turns transparent huge pages off for the whole process on Linux.
   With the system set to `always`, it saved about 35 MiB of resident memory just after
   startup (measured on 2026-11-27, x86_64). Speed was not measured.
-- `deny.toml` (`[sources].allow-git`) allows this one git repository. Ask the owner
-  before allowing another.
+- `deny.toml` (`[sources].allow-git`) allows this git repository and the controls
+  library (see "Controls"). Ask the owner before allowing another.
 - To update, change `tag` in `Cargo.toml` and check that `Cargo.lock` moves both
   `mimalloc` and `mimalloc-sys` to the commit of that tag. Don't run a plain
   `cargo update` for it alone. The quarantine doesn't cover git: check by hand that the

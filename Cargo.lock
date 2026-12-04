@@ -2759,6 +2759,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui-kit-native-skin"
+version = "0.1.0"
+source = "git+https://github.com/amsokol/gpui-kit-native-skin?rev=7c6f8d136430c861ef6fac9a16a6f3eacf182032#7c6f8d136430c861ef6fac9a16a6f3eacf182032"
+dependencies = [
+ "gpui-kit",
+]
+
+[[package]]
 name = "gpui-kit-rsx-app"
 version = "0.1.0"
 dependencies = [
@@ -2766,6 +2774,7 @@ dependencies = [
  "dirs 7.0.0",
  "futures-lite",
  "gpui-kit",
+ "gpui-kit-native-skin",
  "gpui-pre-wgpu",
  "gpui-rsx",
  "mimalloc",
